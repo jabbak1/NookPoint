@@ -131,12 +131,12 @@ class UiArt {
                 c.drawLine(cx - 0.7f * h, cy + 0.8f * h, cx + 0.7f * h, cy + 0.8f * h, p);
                 break;
             case AIRPLANE: {                                 // top view of a plane, nose up
-                float[][] r = {{0f, -0.9f}, {0.14f, -0.62f}, {0.14f, -0.12f}, {0.88f, 0.32f}, {0.88f, 0.5f}, {0.14f, 0.28f},
+                float[][] pts = {{0f, -0.9f}, {0.14f, -0.62f}, {0.14f, -0.12f}, {0.88f, 0.32f}, {0.88f, 0.5f}, {0.14f, 0.28f},
                         {0.14f, 0.68f}, {0.42f, 0.82f}, {0.42f, 0.92f}, {0f, 0.82f}};
                 Path a = new Path();
-                a.moveTo(cx + r[0][0] * h, cy + r[0][1] * h);
-                for (int i = 1; i < r.length; i++) a.lineTo(cx + r[i][0] * h, cy + r[i][1] * h);
-                for (int i = r.length - 2; i >= 1; i--) a.lineTo(cx - r[i][0] * h, cy + r[i][1] * h);
+                a.moveTo(cx + pts[0][0] * h, cy + pts[0][1] * h);
+                for (int i = 1; i < pts.length; i++) a.lineTo(cx + pts[i][0] * h, cy + pts[i][1] * h);
+                for (int i = pts.length - 2; i >= 1; i--) a.lineTo(cx - pts[i][0] * h, cy + pts[i][1] * h);
                 a.close();
                 c.drawPath(a, p);
                 break;
