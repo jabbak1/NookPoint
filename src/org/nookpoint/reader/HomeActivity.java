@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.graphics.drawable.StateListDrawable;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -22,6 +23,9 @@ import java.util.ArrayList;
 public class HomeActivity extends Activity {
     private LinearLayout col;
     private boolean dead;
+    private BatteryGlyph hBat;
+    private TextView hPct;
+    private IconView hWifi;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -119,15 +123,23 @@ public class HomeActivity extends Activity {
         hd.setOrientation(LinearLayout.HORIZONTAL);
         hd.setGravity(Gravity.CENTER_VERTICAL);
         hd.setPadding(20, 24, 20, 6);
-        hd.addView(Ui.text(this, "NookPoint", 34, true), new LinearLayout.LayoutParams(0, Ui.WRAP, 1f));
+        TextView name = Ui.text(this, "NookPoint", 34, true);
+        name.setSingleLine(true);
+        name.setEllipsize(TextUtils.TruncateAt.END);
+        hd.addView(name, new LinearLayout.LayoutParams(0, Ui.WRAP, 1f));
+        hd.addView(statusChip(), new LinearLayout.LayoutParams(Ui.WRAP, Ui.WRAP));
+        col.addView(hd);
         int goal = Stats.goalMinutes();
         long[] today = Stats.day(Stats.today());
-        if (goal > 0) {
-            hd.addView(Ui.chip(this, (today[0] >= goal * 60L ? "\u2713 " : "") + Stats.fmt(today[0]) + " / " + goal + " " + T.t("min")));
-        } else if (today[0] > 0) {
-            hd.addView(Ui.chip(this, Stats.fmt(today[0])));
+        if (goal > 0 || today[0] > 0) {
+            LinearLayout sub = new LinearLayout(this);
+            sub.setOrientation(LinearLayout.HORIZONTAL);
+            sub.setPadding(20, 4, 20, 4);
+            sub.addView(Ui.chip(this, goal > 0
+                    ? (today[0] >= goal * 60L ? "\u2713 " : "") + Stats.fmt(today[0]) + " / " + goal + " " + T.t("min")
+                    : Stats.fmt(today[0])));
+            col.addView(sub);
         }
-        col.addView(hd);
 
         String last = Prefs.get("last", null);
         if (last != null && !new File(last).exists()) last = null;
@@ -155,6 +167,45 @@ public class HomeActivity extends Activity {
             col.addView(row, new LinearLayout.LayoutParams(Ui.FILL, Ui.WRAP));
         }
         shelvesSection();
+    }
+
+    /** Battery level and Wi-Fi at a glance; tap it for the quick settings panel. */
+    private View statusChip() {
+        LinearLayout ch = new LinearLayout(this);
+        ch.setOrientation(LinearLayout.HORIZONTAL);
+        ch.setGravity(Gravity.CENTER_VERTICAL);
+        ch.setPadding(16, 8, 16, 8);
+        ch.setClickable(true);
+        StateListDrawable sl = new StateListDrawable();
+        sl.addState(new int[]{android.R.attr.state_pressed}, Ui.box(0xFFCCCCCC, 2, 40));
+        sl.addState(new int[]{}, Ui.box(Color.WHITE, 2, 40));
+        ch.setBackgroundDrawable(sl);
+        hWifi = new IconView(this, UiArt.WIFI);
+        LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(26, 26);
+        wl.rightMargin = 10;
+        ch.addView(hWifi, wl);
+        hBat = new BatteryGlyph(this);
+        ch.addView(hBat, new LinearLayout.LayoutParams(36, 18));
+        hPct = Ui.text(this, "", 18, true);
+        hPct.setPadding(8, 0, 0, 0);
+        ch.addView(hPct);
+        ch.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                QuickPanel.show(HomeActivity.this, new Runnable() {
+                    public void run() { updateStatus(); }
+                });
+            }
+        });
+        updateStatus();
+        return ch;
+    }
+
+    private void updateStatus() {
+        if (hBat == null) return;
+        int[] b = QuickPanel.battery(this);
+        hBat.set(b[0], b[1] == 2);
+        hPct.setText(b[0] + "%");
+        hWifi.setVisibility(QuickPanel.wifiOn(this) ? View.VISIBLE : View.GONE);
     }
 
     private LinearLayout.LayoutParams cardLp() {

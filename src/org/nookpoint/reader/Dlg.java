@@ -71,6 +71,13 @@ class Dlg {
         return d;
     }
 
+    /** Any view as the body, with any number of buttons (an empty list means no button row). */
+    static Dialog custom(Context c, String title, View body, String[] labels, Runnable[] actions) {
+        Dialog d = make(c, title, body, labels, actions);
+        d.show();
+        return d;
+    }
+
     /** List of choices. */
     static Dialog menu(Context c, String title, List<String> items, final Pick cb) {
         LinearLayout list = new LinearLayout(c);

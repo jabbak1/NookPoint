@@ -21,7 +21,7 @@ An e-book reader for the **Nook Simple Touch** (Android 2.1, E Ink) and other ol
 - **Dictionaries:** StarDict and dictd, huge ones included; long-press a word; saved-words list with export for flash cards.
 - **Fonts:** Lora, IBM Plex Serif, DejaVu Serif and Sans built in (Cyrillic and accents), or your own `.ttf` in `fonts/`.
 - **Online:** OPDS catalogs (for example your Calibre server), book transfer over Wi-Fi.
-- **Launcher:** use it as the home screen of your Nook, with an Apps screen to start other programs.
+- **Launcher:** use it as the home screen of your Nook, with an Apps screen to start other programs and a quick settings panel (battery, Wi-Fi, airplane mode, rotation, sleep time, brightness) that opens from the battery chip on the home screen.
 - **Safe:** weekly automatic backups, restore, an error log you can send for support.
 - **Languages:** English, Русский, Français, Español.
 

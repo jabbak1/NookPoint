@@ -8,7 +8,8 @@ import android.graphics.RectF;
 /** Line icons and rounded shapes for the modern E Ink interface (pure drawing, no views). */
 class UiArt {
     static final int LIBRARY = 0, APPS = 1, STATS = 2, WIFI = 3, ONLINE = 4, SETTINGS = 5, SEARCH = 6, SORT = 7,
-            FILTER = 8, VIEW_LIST = 9, VIEW_GRID = 10, VIEW_SHELF = 11, BACK = 12, SHELVES = 13;
+            FILTER = 8, VIEW_LIST = 9, VIEW_GRID = 10, VIEW_SHELF = 11, BACK = 12, SHELVES = 13,
+            AIRPLANE = 14, ROTATE = 15, BRIGHT = 16, TIMER = 17;
 
     static void roundRect(Canvas c, float l, float t, float r, float b, float rad, int fill, int stroke, float sw, Paint p) {
         RectF rf = new RectF(l, t, r, b);
@@ -128,6 +129,42 @@ class UiArt {
                 rr(c, cx, cy, h, 0.45f, -0.7f, 0.85f, 0.2f, r, p);
                 c.drawLine(cx - 0.95f * h, cy + 0.45f * h, cx + 0.95f * h, cy + 0.45f * h, p);
                 c.drawLine(cx - 0.7f * h, cy + 0.8f * h, cx + 0.7f * h, cy + 0.8f * h, p);
+                break;
+            case AIRPLANE: {                                 // top view of a plane, nose up
+                float[][] r = {{0f, -0.9f}, {0.14f, -0.62f}, {0.14f, -0.12f}, {0.88f, 0.32f}, {0.88f, 0.5f}, {0.14f, 0.28f},
+                        {0.14f, 0.68f}, {0.42f, 0.82f}, {0.42f, 0.92f}, {0f, 0.82f}};
+                Path a = new Path();
+                a.moveTo(cx + r[0][0] * h, cy + r[0][1] * h);
+                for (int i = 1; i < r.length; i++) a.lineTo(cx + r[i][0] * h, cy + r[i][1] * h);
+                for (int i = r.length - 2; i >= 1; i--) a.lineTo(cx - r[i][0] * h, cy + r[i][1] * h);
+                a.close();
+                c.drawPath(a, p);
+                break;
+            }
+            case ROTATE: {                                   // a circular arrow
+                float rad = 0.68f * h;
+                c.drawArc(new RectF(cx - rad, cy - rad, cx + rad, cy + rad), -70, 290, false, p);
+                double th = Math.toRadians(220);
+                float ex = cx + (float) Math.cos(th) * rad, ey = cy + (float) Math.sin(th) * rad;
+                float tx = (float) -Math.sin(th), ty = (float) Math.cos(th);       // direction of travel
+                float nx = (float) Math.cos(th), ny = (float) Math.sin(th);
+                float bx = ex - tx * 0.42f * h, by = ey - ty * 0.42f * h;
+                c.drawLine(ex, ey, bx + nx * 0.3f * h, by + ny * 0.3f * h, p);
+                c.drawLine(ex, ey, bx - nx * 0.3f * h, by - ny * 0.3f * h, p);
+                break;
+            }
+            case BRIGHT:                                     // a sun
+                c.drawCircle(cx, cy, 0.34f * h, p);
+                for (int i = 0; i < 8; i++) {
+                    double a = Math.PI / 4 * i;
+                    float cs = (float) Math.cos(a), sn = (float) Math.sin(a);
+                    c.drawLine(cx + cs * 0.62f * h, cy + sn * 0.62f * h, cx + cs * 0.92f * h, cy + sn * 0.92f * h, p);
+                }
+                break;
+            case TIMER:                                      // a clock face
+                c.drawCircle(cx, cy, 0.85f * h, p);
+                c.drawLine(cx, cy, cx, cy - 0.5f * h, p);
+                c.drawLine(cx, cy, cx + 0.38f * h, cy + 0.2f * h, p);
                 break;
             default:
                 break;

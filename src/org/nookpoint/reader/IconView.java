@@ -9,6 +9,7 @@ import android.view.View;
 /** A line icon that turns white when its (clickable) parent is pressed. */
 class IconView extends View {
     private int kind;
+    private boolean inverted;
     private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
     IconView(Context c, int kind) {
@@ -18,6 +19,12 @@ class IconView extends View {
 
     void setKind(int k) {
         kind = k;
+        invalidate();
+    }
+
+    /** White icon (for use on a black background). */
+    void setInverted(boolean v) {
+        inverted = v;
         invalidate();
     }
 
@@ -40,7 +47,7 @@ class IconView extends View {
 
     @Override
     protected void onDraw(Canvas c) {
-        p.setColor(pressedNow() ? Color.WHITE : Color.BLACK);
+        p.setColor(inverted || pressedNow() ? Color.WHITE : Color.BLACK);
         UiArt.icon(c, kind, getWidth() / 2f, getHeight() / 2f, Math.min(getWidth(), getHeight()) * 0.8f, p);
     }
 }
