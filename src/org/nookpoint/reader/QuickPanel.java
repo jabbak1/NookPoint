@@ -7,6 +7,9 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
@@ -17,29 +20,36 @@ import android.net.NetworkInfo;
 import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
+import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Quick settings without leaving the app: battery level, Wi-Fi on/off and saved networks, airplane mode,
- * auto-rotate, screen sleep time and brightness. Drawn in the app's own style; refreshes live.
+ * Quick settings without leaving the app, in the spirit of the Phoenix firmware: battery level and six switches:
+ * Wi-Fi, FTP server, screen rotation, screenshot, no page refresh, reboot. Drawn in the app's own style; refreshes live.
  */
 class QuickPanel {
-    private static final int[] TIMEOUTS = {15000, 30000, 60000, 120000, 300000, 600000, 1800000};
-
     private final Activity act;
     private final Runnable onClose;
     private LinearLayout body;
     private BroadcastReceiver rx;
+    private Dialog dlg;
     private boolean showing;
 
     private QuickPanel(Activity a, Runnable onClose) {
@@ -85,6 +95,53 @@ class QuickPanel {
         return ssid;
     }
 
+    /** The device's Wi-Fi address (for the FTP tile) or null when not connected. */
+    private static String ip(Context c) {
+        try {
+            WifiInfo wi = wifi(c).getConnectionInfo();
+            int a = wi == null ? 0 : wi.getIpAddress();
+            if (a == 0) return null;
+            return (a & 255) + "." + ((a >> 8) & 255) + "." + ((a >> 16) & 255) + "." + ((a >> 24) & 255);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------ Wi-Fi helpers
+
+    /**
+     * Android 2.x does not always connect by itself after Wi-Fi is switched on: saved networks that failed once stay
+     * disabled. So a few seconds after switching on, re-enable them and ask the system to reconnect.
+     */
+    private static void kick(Context c) {
+        final Context app = c.getApplicationContext();
+        Handler h = new Handler(Looper.getMainLooper());
+        int[] delays = {4000, 10000, 20000};
+        for (int i = 0; i < delays.length; i++) {
+            h.postDelayed(new Runnable() {
+                public void run() { ensureConnected(app); }
+            }, delays[i]);
+        }
+    }
+
+    private static void ensureConnected(Context app) {
+        try {
+            WifiManager wm = wifi(app);
+            if (wm.getWifiState() != WifiManager.WIFI_STATE_ENABLED) return;
+            ConnectivityManager cm = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            NetworkInfo ni = cm.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
+            if (ni != null && ni.isConnectedOrConnecting()) return;
+            List<WifiConfiguration> cfg = wm.getConfiguredNetworks();
+            if (cfg == null || cfg.size() == 0) return;
+            for (int i = 0; i < cfg.size(); i++) {
+                if (cfg.get(i).status == WifiConfiguration.Status.DISABLED) wm.enableNetwork(cfg.get(i).networkId, false);
+            }
+            wm.reconnect();
+        } catch (Throwable t) {
+            Diag.e("wifi reconnect", t);
+        }
+    }
+
     // ------------------------------------------------------------------ show
 
     /** Opens the panel; onClose (may be null) runs when it is closed. */
@@ -97,10 +154,10 @@ class QuickPanel {
         body = new LinearLayout(act);
         body.setOrientation(LinearLayout.VERTICAL);
         sv.addView(body, new LinearLayout.LayoutParams(Ui.FILL, Ui.WRAP));
-        sv.setLayoutParams(new LinearLayout.LayoutParams(Ui.FILL, 540));
+        sv.setLayoutParams(new LinearLayout.LayoutParams(Ui.FILL, 520));
         showing = true;
         update();
-        Dialog d = Dlg.custom(act, T.t("Quick settings"), sv,
+        dlg = Dlg.custom(act, T.t("Quick settings"), sv,
                 new String[]{T.t("Networks"), T.t("System"), T.t("Close")},
                 new Runnable[]{new Runnable() {
                     public void run() { networks(act, onClose); }
@@ -114,7 +171,7 @@ class QuickPanel {
                         }
                     }
                 }, null});
-        d.setOnDismissListener(new DialogInterface.OnDismissListener() {
+        dlg.setOnDismissListener(new DialogInterface.OnDismissListener() {
             public void onDismiss(DialogInterface x) {
                 showing = false;
                 if (rx != null) {
@@ -132,33 +189,11 @@ class QuickPanel {
         f.addAction(Intent.ACTION_BATTERY_CHANGED);
         f.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
         f.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
-        f.addAction(Intent.ACTION_AIRPLANE_MODE_CHANGED);
         try { act.registerReceiver(rx, f); } catch (Throwable t) { Diag.e("quick panel receiver", t); rx = null; }
     }
 
-    // ------------------------------------------------------------------ settings helpers
-
-    private int getInt(String name, int def) {
-        try {
-            return Settings.System.getInt(act.getContentResolver(), name, def);
-        } catch (Throwable t) {
-            return def;
-        }
-    }
-
-    private boolean putInt(String name, int v) {
-        try {
-            Settings.System.putInt(act.getContentResolver(), name, v);
-            return true;
-        } catch (Throwable t) {
-            Diag.e("setting " + name, t);
-            Toast.makeText(act, T.t("Not allowed on this device"), Toast.LENGTH_SHORT).show();
-            return false;
-        }
-    }
-
-    private String timeoutLabel(int ms) {
-        return ms < 60000 ? (ms / 1000) + " " + T.t("s") : (ms / 60000) + " " + T.t("min");
+    private void close() {
+        try { if (dlg != null) dlg.dismiss(); } catch (Throwable t) { }
     }
 
     // ------------------------------------------------------------------ content
@@ -192,32 +227,25 @@ class QuickPanel {
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(Ui.FILL, 16);
         bl.topMargin = 12;
         card.addView(bar, bl);
-        body.addView(card, margins(10, 8, 10, 4));
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(Ui.FILL, Ui.WRAP);
+        cl.setMargins(10, 8, 10, 4);
+        body.addView(card, cl);
 
-        // ---- Wi-Fi / airplane mode
-        body.addView(row(wifiTile(), airplaneTile()));
-
-        // ---- auto-rotate / screen sleep
-        boolean rot = getInt("accelerometer_rotation", 1) == 1;
-        View rotTile = tile(UiArt.ROTATE, T.t("Auto-rotate"), T.t(rot ? "On" : "Off"), rot, new View.OnClickListener() {
+        // ---- the six switches
+        body.addView(row(wifiTile(), ftpTile()));
+        body.addView(row(tile(UiArt.ROTATE, T.t("Rotation"), Rot.label(), false, new View.OnClickListener() {
             public void onClick(View v) {
-                if (putInt("accelerometer_rotation", getInt("accelerometer_rotation", 1) == 1 ? 0 : 1)) update();
+                close();                                  // the screen is about to turn and rebuild itself
+                Rot.next(act);
             }
-        });
-        int cur = getInt("screen_off_timeout", 60000);
-        View sleepTile = tile(UiArt.TIMER, T.t("Screen sleep"), timeoutLabel(cur), false, new View.OnClickListener() {
-            public void onClick(View v) { nextTimeout(); }
-        });
-        body.addView(row(rotTile, sleepTile));
-
-        // ---- brightness
-        body.addView(brightness(), margins(10, 4, 10, 10));
-    }
-
-    private LinearLayout.LayoutParams margins(int l, int t, int r, int bt) {
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.FILL, Ui.WRAP);
-        lp.setMargins(l, t, r, bt);
-        return lp;
+        }), tile(UiArt.SHOT, T.t("Screenshot"), T.t("Save as PNG"), false, new View.OnClickListener() {
+            public void onClick(View v) { screenshot(); }
+        })));
+        body.addView(row(tile(UiArt.NOREFRESH, T.t("No refresh"), T.t("Tap to toggle"), false, new View.OnClickListener() {
+            public void onClick(View v) { noRefresh(); }
+        }), tile(UiArt.POWER, T.t("Reboot"), T.t("Needs root"), false, new View.OnClickListener() {
+            public void onClick(View v) { confirmReboot(); }
+        })));
     }
 
     private View row(View a, View b) {
@@ -233,7 +261,7 @@ class QuickPanel {
         return r;
     }
 
-    /** A square-ish switch: icon, name and state; black when on. */
+    /** A switch: icon, name and state; black when on. */
     private View tile(int icon, String label, String state, boolean on, View.OnClickListener click) {
         LinearLayout t = new LinearLayout(act);
         t.setOrientation(LinearLayout.VERTICAL);
@@ -261,19 +289,31 @@ class QuickPanel {
         return t;
     }
 
+    // ------------------------------------------------------------------ Wi-Fi
+
     private View wifiTile() {
         int st = WifiManager.WIFI_STATE_UNKNOWN;
-        String ssid = "";
-        boolean linked = false;
+        String detail = T.t("Not connected");
         try {
             WifiManager wm = wifi(act);
             st = wm.getWifiState();
             if (st == WifiManager.WIFI_STATE_ENABLED) {
                 ConnectivityManager cm = (ConnectivityManager) act.getSystemService(Context.CONNECTIVITY_SERVICE);
                 NetworkInfo ni = cm.getNetworkInfo(ConnectivityManager.TYPE_WIFI);
-                linked = ni != null && ni.isConnected();
-                WifiInfo wi = wm.getConnectionInfo();
-                if (linked && wi != null) ssid = clean(wi.getSSID());
+                NetworkInfo.DetailedState ds = ni == null ? null : ni.getDetailedState();
+                if (ni != null && ni.isConnected()) {
+                    WifiInfo wi = wm.getConnectionInfo();
+                    String ssid = wi == null ? "" : clean(wi.getSSID());
+                    detail = ssid.length() > 0 ? ssid : T.t("On");
+                } else if (ds == NetworkInfo.DetailedState.CONNECTING) {
+                    detail = T.t("Connecting\u2026");
+                } else if (ds == NetworkInfo.DetailedState.AUTHENTICATING) {
+                    detail = T.t("Authenticating\u2026");
+                } else if (ds == NetworkInfo.DetailedState.OBTAINING_IPADDR) {
+                    detail = T.t("Getting address\u2026");
+                } else if (ds == NetworkInfo.DetailedState.SCANNING) {
+                    detail = T.t("Scanning\u2026");
+                }
             }
         } catch (Throwable t) {
             Diag.e("wifi state", t);
@@ -282,106 +322,27 @@ class QuickPanel {
         String text;
         if (st == WifiManager.WIFI_STATE_ENABLING) text = T.t("Turning on\u2026");
         else if (st == WifiManager.WIFI_STATE_DISABLING) text = T.t("Turning off\u2026");
-        else if (st == WifiManager.WIFI_STATE_ENABLED) text = linked ? (ssid.length() > 0 ? ssid : T.t("On")) : T.t("Not connected");
+        else if (st == WifiManager.WIFI_STATE_ENABLED) text = detail;
         else text = T.t("Off");
         return tile(UiArt.WIFI, "Wi-Fi", text, on, new View.OnClickListener() {
-            public void onClick(View v) {
-                try {
-                    WifiManager wm = wifi(act);
-                    wm.setWifiEnabled(!wifiOn(act));
-                } catch (Throwable t) {
-                    Diag.e("wifi toggle", t);
-                    Toast.makeText(act, T.t("Not allowed on this device"), Toast.LENGTH_SHORT).show();
-                }
-                update();
-            }
+            public void onClick(View v) { toggleWifi(); }
         });
     }
 
-    private View airplaneTile() {
-        boolean on = getInt("airplane_mode_on", 0) == 1;
-        return tile(UiArt.AIRPLANE, T.t("Airplane mode"), T.t(on ? "On" : "Off"), on, new View.OnClickListener() {
-            public void onClick(View v) {
-                boolean now = getInt("airplane_mode_on", 0) == 1;
-                if (putInt("airplane_mode_on", now ? 0 : 1)) {
-                    try {
-                        Intent i = new Intent(Intent.ACTION_AIRPLANE_MODE_CHANGED);
-                        i.putExtra("state", !now);
-                        act.sendBroadcast(i);
-                    } catch (Throwable t) {
-                        Diag.e("airplane broadcast", t);
-                    }
-                }
-                update();
-            }
-        });
-    }
-
-    private void nextTimeout() {
-        int cur = getInt("screen_off_timeout", 60000), next = TIMEOUTS[0];
-        for (int i = 0; i < TIMEOUTS.length; i++) {
-            if (TIMEOUTS[i] > cur) { next = TIMEOUTS[i]; break; }
-        }
-        if (putInt("screen_off_timeout", next)) update();
-    }
-
-    // ------------------------------------------------------------------ brightness
-
-    private View brightness() {
-        final int cur = Math.max(0, Math.min(255, getInt("screen_brightness", 128)));
-        LinearLayout box = new LinearLayout(act);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(16, 12, 16, 14);
-        box.setBackgroundDrawable(Ui.box(Color.WHITE, 2, 26));
-
-        LinearLayout head = new LinearLayout(act);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(new IconView(act, UiArt.BRIGHT), new LinearLayout.LayoutParams(34, 34));
-        TextView l = Ui.text(act, T.t("Brightness"), 19, true);
-        l.setPadding(10, 0, 0, 0);
-        head.addView(l, new LinearLayout.LayoutParams(0, Ui.WRAP, 1f));
-        head.addView(Ui.text(act, (cur * 100 / 255) + "%", 19, true));
-        box.addView(head);
-
-        LinearLayout ctl = new LinearLayout(act);
-        ctl.setOrientation(LinearLayout.HORIZONTAL);
-        ctl.setGravity(Gravity.CENTER_VERTICAL);
-        TextView minus = Ui.button(act, "\u2212");
-        minus.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { setBrightness(cur - 26); }
-        });
-        ctl.addView(minus, new LinearLayout.LayoutParams(74, Ui.WRAP));
-        Bar bar = new Bar(act);
-        bar.set(cur / 255f);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, 20, 1f);
-        bp.setMargins(14, 0, 14, 0);
-        ctl.addView(bar, bp);
-        TextView plus = Ui.button(act, "+");
-        plus.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { setBrightness(cur + 26); }
-        });
-        ctl.addView(plus, new LinearLayout.LayoutParams(74, Ui.WRAP));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(Ui.FILL, Ui.WRAP);
-        cp.topMargin = 10;
-        box.addView(ctl, cp);
-        return box;
-    }
-
-    private void setBrightness(int v) {
-        v = Math.max(5, Math.min(255, v));           // never 0: on some devices that switches the screen off
-        if (!putInt("screen_brightness", v)) return;
-        try {                                        // also apply it to this window right now
-            WindowManager.LayoutParams lp = act.getWindow().getAttributes();
-            lp.screenBrightness = v / 255f;
-            act.getWindow().setAttributes(lp);
+    private void toggleWifi() {
+        try {
+            WifiManager wm = wifi(act);
+            boolean turnOn = !wifiOn(act);
+            if (!turnOn && FtpService.isRunning()) FtpService.stopIt(act);
+            boolean ok = wm.setWifiEnabled(turnOn);
+            if (!ok) Toast.makeText(act, T.t("Could not connect"), Toast.LENGTH_SHORT).show();
+            if (turnOn) kick(act);
         } catch (Throwable t) {
-            Diag.e("brightness window", t);
+            Diag.e("wifi toggle", t);
+            Toast.makeText(act, T.t("Not allowed on this device"), Toast.LENGTH_SHORT).show();
         }
         update();
     }
-
-    // ------------------------------------------------------------------ saved Wi-Fi networks
 
     /** Choose one of the saved networks and connect, all inside the app. Reopens the panel afterwards. */
     static void networks(final Activity a, final Runnable onClose) {
@@ -411,9 +372,10 @@ class QuickPanel {
             public void onPick(int i) {
                 if (i < saved) {
                     try {
-                        wm.enableNetwork(ids.get(i).intValue(), true);
-                        wm.reconnect();
-                        Toast.makeText(a, T.f("Connecting to {0}\u2026", names.get(i)), Toast.LENGTH_SHORT).show();
+                        boolean ok = wm.enableNetwork(ids.get(i).intValue(), true);     // the same call the system Wi-Fi screen makes
+                        wm.saveConfiguration();
+                        Toast.makeText(a, ok ? T.f("Connecting to {0}\u2026", names.get(i)) : T.t("Could not connect"),
+                                Toast.LENGTH_SHORT).show();
                     } catch (Throwable t) {
                         Diag.e("connect", t);
                         Toast.makeText(a, T.t("Not allowed on this device"), Toast.LENGTH_SHORT).show();
@@ -429,6 +391,143 @@ class QuickPanel {
                 }
             }
         });
+    }
+
+    // ------------------------------------------------------------------ FTP
+
+    private View ftpTile() {
+        boolean on = FtpService.isRunning();
+        String ip = on ? ip(act) : null;
+        String text = on ? (ip != null ? "ftp://" + ip + ":" + FtpService.PORT : T.t("On")) : T.t("Off");
+        return tile(UiArt.FTP, "FTP", text, on, new View.OnClickListener() {
+            public void onClick(View v) {
+                if (FtpService.isRunning()) {
+                    FtpService.stopIt(act);
+                } else if (ip(act) == null) {
+                    Toast.makeText(act, T.t("Connect to Wi-Fi first"), Toast.LENGTH_SHORT).show();
+                } else {
+                    FtpService.start(act);
+                }
+                update();
+            }
+        });
+    }
+
+    // ------------------------------------------------------------------ screenshot, refresh, reboot
+
+    /** Closes the panel, then takes a screenshot of the whole screen the way Phoenix does (fb2png, as root). */
+    private void screenshot() {
+        final Activity a = act;
+        close();
+        new Handler(Looper.getMainLooper()).postDelayed(new Runnable() {
+            public void run() { shoot(a); }
+        }, 500);
+    }
+
+    private static void shoot(final Activity a) {
+        final Handler ui = new Handler(Looper.getMainLooper());
+        File dir = new File(Environment.getExternalStorageDirectory(), "Pictures/Screenshots");
+        dir.mkdirs();
+        final File f = new File(dir, "NookPoint-" + new SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(new Date()) + ".png");
+        new Thread(new Runnable() {
+            public void run() {
+                boolean ok = false;
+                try {
+                    Process p = Runtime.getRuntime().exec(new String[]{"su", "-c", "/data/local/fb2png " + f.getAbsolutePath()});
+                    try { p.getOutputStream().close(); } catch (IOException e) { }
+                    p.waitFor();
+                    ok = f.length() > 0;
+                } catch (Throwable t) {
+                    Diag.e("fb2png", t);
+                }
+                final boolean done = ok;
+                ui.post(new Runnable() {
+                    public void run() {
+                        if (!done) shootInApp(a, f);              // no root or no fb2png: at least capture our own screen
+                        else Toast.makeText(a, T.f("Saved: {0}", f.getAbsolutePath()), Toast.LENGTH_LONG).show();
+                    }
+                });
+            }
+        }).start();
+    }
+
+    private static void shootInApp(Activity a, File f) {
+        FileOutputStream fo = null;
+        try {
+            View v = a.getWindow().getDecorView();
+            int w = v.getWidth(), h = v.getHeight();
+            if (w <= 0 || h <= 0) throw new IllegalStateException("the screen is empty");
+            Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(bm);
+            c.drawColor(Color.WHITE);
+            v.draw(c);
+            fo = new FileOutputStream(f);
+            bm.compress(Bitmap.CompressFormat.PNG, 100, fo);
+            fo.flush();
+            bm.recycle();
+            Toast.makeText(a, T.f("Saved: {0}", f.getAbsolutePath()), Toast.LENGTH_LONG).show();
+        } catch (Throwable t) {
+            Diag.e("screenshot", t);
+            Toast.makeText(a, T.t("Screenshot failed"), Toast.LENGTH_LONG).show();
+        } finally {
+            try { if (fo != null) fo.close(); } catch (IOException e) { }
+        }
+    }
+
+    /**
+     * "No refresh" is the e-ink A2 mode of the Phoenix kernel: the screen stops redrawing itself, so there is no flash
+     * at all. Phoenix switches it with the NoRefresh app; starting that app again toggles the mode, so do the same.
+     */
+    private void noRefresh() {
+        close();
+        try {
+            Intent i = new Intent(Intent.ACTION_MAIN);
+            i.setClassName("com.eink.norefresh", "com.eink.norefresh.A2Activity");
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            act.startActivity(i);
+            return;
+        } catch (Throwable t) {
+            Diag.e("norefresh direct", t);
+        }
+        try {                                                  // another build of the app: find it by its package name
+            PackageManager pm = act.getPackageManager();
+            Intent main = new Intent(Intent.ACTION_MAIN);
+            main.addCategory(Intent.CATEGORY_LAUNCHER);
+            List<ResolveInfo> apps = pm.queryIntentActivities(main, 0);
+            for (int k = 0; k < apps.size(); k++) {
+                String pkg = apps.get(k).activityInfo.packageName, cls = apps.get(k).activityInfo.name;
+                if (pkg.toLowerCase(Locale.US).contains("norefresh") && !cls.toLowerCase(Locale.US).contains("pref")) {
+                    Intent i = new Intent(Intent.ACTION_MAIN);
+                    i.setClassName(pkg, cls);
+                    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    act.startActivity(i);
+                    return;
+                }
+            }
+        } catch (Throwable t) {
+            Diag.e("norefresh search", t);
+        }
+        Toast.makeText(act, T.t("NoRefresh app not found"), Toast.LENGTH_LONG).show();
+    }
+
+    private void confirmReboot() {
+        close();
+        Dlg.message(act, T.t("Reboot"), T.t("Reboot the device now?"), T.t("Reboot"), new Runnable() {
+            public void run() { reboot(act); }
+        }, T.t("Cancel"), null);
+    }
+
+    private static void reboot(Activity a) {
+        Toast.makeText(a, T.t("Rebooting\u2026"), Toast.LENGTH_LONG).show();
+        String[][] tries = {{"su", "-c", "reboot"}, {"reboot"}, {"su", "-c", "/system/bin/reboot"}};
+        for (int i = 0; i < tries.length; i++) {
+            try {
+                Runtime.getRuntime().exec(tries[i]);
+                return;
+            } catch (Throwable t) {
+                Diag.e("reboot " + tries[i][0], t);
+            }
+        }
     }
 }
 

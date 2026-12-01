@@ -640,6 +640,7 @@ public class ReaderActivity extends Activity implements ReaderView.Listener {
         labels.add(T.t("Text size +")); codes.add(Integer.valueOf(1));
         labels.add(T.t("Text size -")); codes.add(Integer.valueOf(2));
         labels.add(T.t("Statistics")); codes.add(Integer.valueOf(3));
+        labels.add(T.t("Quick settings")); codes.add(Integer.valueOf(17));
         labels.add(T.t("Settings")); codes.add(Integer.valueOf(4));
         labels.add(T.t("Back to library")); codes.add(Integer.valueOf(5));
         Dlg.menu(this, book.title, labels, new Dlg.Pick() {
@@ -670,6 +671,7 @@ public class ReaderActivity extends Activity implements ReaderView.Listener {
                     case 2: Cfg.stepSize(-1); relayout(); break;
                     case 3: startActivity(new Intent(ReaderActivity.this, StatsActivity.class)); break;
                     case 4: startActivity(new Intent(ReaderActivity.this, SettingsActivity.class)); break;
+                    case 17: QuickPanel.show(ReaderActivity.this, null); break;
                     case 5: finish(); break;
                 }
             }

@@ -17,6 +17,7 @@ class Prefs {
             T.reload();
             Diag.install(app);
         }
+        if (c instanceof android.app.Activity) Rot.apply((android.app.Activity) c);
     }
     static android.content.res.AssetManager assets() { return app.getAssets(); }
     static String get(String k, String d) { return sp.getString(k, d); }

@@ -9,7 +9,8 @@ import android.graphics.RectF;
 class UiArt {
     static final int LIBRARY = 0, APPS = 1, STATS = 2, WIFI = 3, ONLINE = 4, SETTINGS = 5, SEARCH = 6, SORT = 7,
             FILTER = 8, VIEW_LIST = 9, VIEW_GRID = 10, VIEW_SHELF = 11, BACK = 12, SHELVES = 13,
-            AIRPLANE = 14, ROTATE = 15, BRIGHT = 16, TIMER = 17;
+            AIRPLANE = 14, ROTATE = 15, BRIGHT = 16, TIMER = 17,
+            FTP = 18, SHOT = 19, NOREFRESH = 20, POWER = 21;
 
     static void roundRect(Canvas c, float l, float t, float r, float b, float rad, int fill, int stroke, float sw, Paint p) {
         RectF rf = new RectF(l, t, r, b);
@@ -141,7 +142,8 @@ class UiArt {
                 c.drawPath(a, p);
                 break;
             }
-            case ROTATE: {                                   // a circular arrow
+            case ROTATE:
+            case NOREFRESH: {                                // a circular arrow (crossed out for NOREFRESH)
                 float rad = 0.68f * h;
                 c.drawArc(new RectF(cx - rad, cy - rad, cx + rad, cy + rad), -70, 290, false, p);
                 double th = Math.toRadians(220);
@@ -151,6 +153,7 @@ class UiArt {
                 float bx = ex - tx * 0.42f * h, by = ey - ty * 0.42f * h;
                 c.drawLine(ex, ey, bx + nx * 0.3f * h, by + ny * 0.3f * h, p);
                 c.drawLine(ex, ey, bx - nx * 0.3f * h, by - ny * 0.3f * h, p);
+                if (kind == NOREFRESH) c.drawLine(cx - 0.85f * h, cy - 0.85f * h, cx + 0.85f * h, cy + 0.85f * h, p);
                 break;
             }
             case BRIGHT:                                     // a sun
@@ -165,6 +168,29 @@ class UiArt {
                 c.drawCircle(cx, cy, 0.85f * h, p);
                 c.drawLine(cx, cy, cx, cy - 0.5f * h, p);
                 c.drawLine(cx, cy, cx + 0.38f * h, cy + 0.2f * h, p);
+                break;
+            case FTP:                                        // an arrow up and an arrow down
+                c.drawLine(cx - 0.4f * h, cy + 0.8f * h, cx - 0.4f * h, cy - 0.8f * h, p);
+                c.drawLine(cx - 0.4f * h, cy - 0.8f * h, cx - 0.72f * h, cy - 0.45f * h, p);
+                c.drawLine(cx - 0.4f * h, cy - 0.8f * h, cx - 0.08f * h, cy - 0.45f * h, p);
+                c.drawLine(cx + 0.4f * h, cy - 0.8f * h, cx + 0.4f * h, cy + 0.8f * h, p);
+                c.drawLine(cx + 0.4f * h, cy + 0.8f * h, cx + 0.08f * h, cy + 0.45f * h, p);
+                c.drawLine(cx + 0.4f * h, cy + 0.8f * h, cx + 0.72f * h, cy + 0.45f * h, p);
+                break;
+            case SHOT: {                                     // four corner brackets and a dot
+                float[][] k = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
+                for (int i = 0; i < 4; i++) {
+                    float sx = k[i][0], sy = k[i][1];
+                    float x0 = cx + sx * 0.82f * h, y0 = cy + sy * 0.82f * h;
+                    c.drawLine(x0, y0, x0 - sx * 0.38f * h, y0, p);
+                    c.drawLine(x0, y0, x0, y0 - sy * 0.38f * h, p);
+                }
+                c.drawCircle(cx, cy, 0.2f * h, p);
+                break;
+            }
+            case POWER:                                      // the power symbol
+                c.drawArc(new RectF(cx - 0.7f * h, cy - 0.7f * h + 0.1f * h, cx + 0.7f * h, cy + 0.7f * h + 0.1f * h), -55, 290, false, p);
+                c.drawLine(cx, cy - 0.9f * h, cx, cy - 0.1f * h, p);
                 break;
             default:
                 break;
