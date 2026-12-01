@@ -9,9 +9,10 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-    <!-- quick settings panel: switch Wi-Fi, connect to a saved network, brightness, airplane mode, rotation, sleep time -->
+    <!-- quick settings panel: switch Wi-Fi on and off and connect to a saved network -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
-    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- invisible overlay that fixes the screen orientation for every app (Rotation tile) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <application
@@ -57,5 +58,8 @@
         <activity android:name=".OpdsActivity" />
         <activity android:name=".ShelvesActivity" />
         <activity android:name=".AppsActivity" />
+
+        <!-- FTP server for the memory card, started from the quick settings panel -->
+        <service android:name=".FtpService" />
     </application>
 </manifest>

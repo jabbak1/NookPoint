@@ -2,13 +2,13 @@
 
 ## [0.12] - 2026-12-01
 ### English
-- **Quick settings on the home screen.** A battery chip (charge level, Wi-Fi indicator) now sits at the top of the home screen. Tap it to open a panel in the app's own style, without leaving NookPoint: the charge with a bar and *Charging / On battery / Full*, **Wi-Fi** on/off with the network name, **airplane mode**, **auto-rotate**, **screen sleep time** and **brightness**. The panel updates live. *Networks* connects to one of your saved Wi-Fi networks; *System* opens the system settings.
-- New permissions: change Wi-Fi state and modify system settings (needed for the switches above).
-- The reading-goal chip moved under the title to make room.
+- **Quick settings, in the spirit of Phoenix.** A battery chip (charge level and a Wi-Fi mark) sits at the top of the home screen; tap it, or choose *Quick settings* in the reader menu, to open a panel without leaving NookPoint. It shows the charge and has six switches: **Wi-Fi** (on/off with the network name and connection progress), **FTP** (a server for the memory card on port 2121, no password; the address is shown on the switch), **Rotation** (portrait / landscape for every app, via an invisible system overlay, like Rotation Locker), **Screenshot** (the whole screen with Phoenix's `fb2png`, saved to `Pictures/Screenshots`), **No refresh** (starts the NoRefresh app, which toggles the A2 mode of the Phoenix kernel: the screen stops redrawing) and **Reboot** (root). *Networks* connects to a saved Wi-Fi network; *System* opens the system settings.
+- Wi-Fi: after switching it on, saved networks that Android 2.x left disabled are re-enabled and a reconnect is requested, and connecting from the list now saves the choice.
+- Without root or `fb2png` the screenshot falls back to NookPoint's own screen.
 ### Русский
-- **Быстрые настройки на главном экране.** Вверху главного экрана появилась плашка с зарядом батареи (процент и значок Wi-Fi). Коснитесь её, и откроется панель в стиле приложения, не выходя из NookPoint: заряд с полосой и подписью *Заряжается / От батареи / Заряжена*, **Wi-Fi** (вкл/выкл и имя сети), **режим полёта**, **автоповорот**, **время сна экрана** и **яркость**. Панель обновляется на лету. Кнопка *Сети* подключает к одной из сохранённых сетей Wi-Fi, кнопка *Система* открывает системные настройки.
-- Новые разрешения: изменение состояния Wi-Fi и системных настроек (нужны для переключателей).
-- Плашка цели чтения переехала под заголовок, чтобы освободить место.
+- **Быстрые настройки в духе Phoenix.** Вверху главного экрана плашка с зарядом батареи (процент и значок Wi-Fi); коснитесь её или выберите *Быстрые настройки* в меню читалки, и откроется панель, не выходя из NookPoint. Показан заряд и шесть переключателей: **Wi-Fi** (вкл/выкл, имя сети и ход подключения), **FTP** (сервер для карты памяти на порту 2121, без пароля; адрес виден на плитке), **Поворот экрана** (книжная / альбомная для всех приложений через невидимое системное окно, как Rotation Locker), **Скриншот** (весь экран через `fb2png` из Phoenix, в `Pictures/Screenshots`), **Без обновления** (запускает приложение NoRefresh, которое переключает A2-режим ядра Phoenix: экран перестаёт перерисовываться) и **Перезагрузка** (root). Кнопка *Сети* подключает к сохранённой сети Wi-Fi, *Система* открывает системные настройки.
+- Wi-Fi: после включения сохранённые сети, которые Android 2.x оставил отключёнными, снова включаются и запрашивается переподключение; подключение из списка теперь сохраняет выбор.
+- Без root или `fb2png` скриншот снимает только экран самого NookPoint.
 
 ## [0.11] - 2026-11-18
 ### English
