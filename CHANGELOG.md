@@ -1,5 +1,15 @@
 # Changelog / История изменений
 
+## [0.12] - 2026-12-01
+### English
+- **Quick settings on the home screen.** A battery chip (charge level, Wi-Fi indicator) now sits at the top of the home screen. Tap it to open a panel in the app's own style, without leaving NookPoint: the charge with a bar and *Charging / On battery / Full*, **Wi-Fi** on/off with the network name, **airplane mode**, **auto-rotate**, **screen sleep time** and **brightness**. The panel updates live. *Networks* connects to one of your saved Wi-Fi networks; *System* opens the system settings.
+- New permissions: change Wi-Fi state and modify system settings (needed for the switches above).
+- The reading-goal chip moved under the title to make room.
+### Русский
+- **Быстрые настройки на главном экране.** Вверху главного экрана появилась плашка с зарядом батареи (процент и значок Wi-Fi). Коснитесь её, и откроется панель в стиле приложения, не выходя из NookPoint: заряд с полосой и подписью *Заряжается / От батареи / Заряжена*, **Wi-Fi** (вкл/выкл и имя сети), **режим полёта**, **автоповорот**, **время сна экрана** и **яркость**. Панель обновляется на лету. Кнопка *Сети* подключает к одной из сохранённых сетей Wi-Fi, кнопка *Система* открывает системные настройки.
+- Новые разрешения: изменение состояния Wi-Fi и системных настроек (нужны для переключателей).
+- Плашка цели чтения переехала под заголовок, чтобы освободить место.
+
 ## [0.11] - 2026-11-18
 ### English
 - **A modern look made for E Ink:** flat design, rounded cards, pill buttons that turn black when pressed, line icons, a back chevron in every page header, thin separators and slim rounded progress bars.
